@@ -5,8 +5,13 @@ from dotenv import load_dotenv
 from langgraph.graph import StateGraph, END
 from typing import TypedDict
 import json
+import ast  # [ĐÃ TỐI ƯU] Thêm thư viện ast để parse chuỗi an toàn
+import warnings # [ĐÃ TỐI ƯU] Thêm thư viện tắt cảnh báo
 from Tools import TOOLS_MAPPING_TO_FUNC, AGENT_TOOLS_LIST
 import logging
+
+# [ĐÃ TỐI ƯU] Tắt cảnh báo FutureWarning của thư viện google.generativeai cho terminal sạch sẽ
+warnings.filterwarnings("ignore")
 
 load_dotenv()
 
@@ -14,6 +19,10 @@ logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
+
+# [ĐÃ TỐI ƯU] Bịt miệng các log rác báo kết nối mạng của thư viện bên dưới
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 logger = logging.getLogger(__name__)
 
@@ -153,23 +162,31 @@ def call_tool(state: AgentState) -> AgentState:
         return state
     
     try:
-        # Extract tool name
+        # [ĐÃ TỐI ƯU] Làm sạch tên tool, đề phòng AI tự ý thêm dấu ngoặc kép hoặc ngoặc đơn
         tool_name = None
         for line in action_text.split('\n'):
             if line.strip().startswith('ACTION:'):
-                tool_name = line.split('ACTION:')[1].strip()
+                tool_name = line.split('ACTION:')[1].strip().replace('"', '').replace("'", "").replace("()", "")
                 break
         
         if not tool_name:
             state.setdefault('tool_observations', []).append('Could not extract tool name')
             return state
         
-        # Extract arguments
+        # [ĐÃ TỐI ƯU] Trích xuất Arguments thông minh hơn, dùng try-except kép để chống lỗi sập chương trình
         arguments = {}
         for line in action_text.split('\n'):
             if line.strip().startswith('ARGUMENTS:'):
                 args_str = line.split('ARGUMENTS:')[1].strip()
-                arguments = json.loads(args_str)
+                try:
+                    arguments = json.loads(args_str)
+                except json.JSONDecodeError:
+                    try:
+                        # Fallback: Nếu json.loads lỗi (thường do dùng dấu nháy đơn), thử dùng ast
+                        arguments = ast.literal_eval(args_str)
+                    except Exception as e:
+                        state.setdefault('tool_observations', []).append(f'Failed to parse arguments format: {e}')
+                        logger.error(f'JSON parsing fallback failed: {e}')
                 break
         
         # Get tool function
@@ -188,9 +205,6 @@ def call_tool(state: AgentState) -> AgentState:
         
         logger.info(f'Tool {tool_name} executed successfully')
         
-    except json.JSONDecodeError as e:
-        state.setdefault('tool_observations', []).append(f'JSON parsing error: {str(e)}')
-        logger.error(f'JSON error: {e}')
     except Exception as e:
         state.setdefault('tool_observations', []).append(f'Tool execution error: {str(e)}')
         logger.error(f'Tool execution error: {e}')
@@ -201,13 +215,14 @@ def call_tool(state: AgentState) -> AgentState:
 def should_continue(state: AgentState) -> str:
     response = state.get("last_agent_response", "").upper()
     
-    if "ANSWER:" in response:
-        print("Routing to END (found ANSWER)")
-        return "end"
-    
+    # [ĐÃ TỐI ƯU] Đảo điều kiện ACTION lên trước ANSWER. Tránh việc AI vừa giải thích hành động vừa ghi kết quả làm Graph kết thúc sớm.
     if "ACTION:" in response:
         print("Routing to TOOLS (found ACTION)")
         return "continue"
+        
+    if "ANSWER:" in response:
+        print("Routing to END (found ANSWER)")
+        return "end"
     
     if state.get("num_steps", 0) >= 5:
         print("→ Routing to END (max steps reached)")

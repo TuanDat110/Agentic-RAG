@@ -55,7 +55,7 @@ class QA_Retriever:
             ).tolist()
             
             results = self.qdrant_client.query_points(
-                collection_name='Comprehensive-Medical-QA',
+                collection_name='medical_qa_kb',
                 query=query_vector,
                 limit=top_k if top_k is not None else self.config.TOP_K,
             ).points
@@ -72,23 +72,24 @@ class QA_Retriever:
             
             for i, point in enumerate(results, 1):
                 score = point.score
-                text = point.payload.get('Text', 'N/A')
+                # Đã sửa thành chữ viết thường: 'text'
+                text = point.payload.get('text', 'N/A') 
                 
                 context_parts.append(
                     f'[{i}] | Score: {score:.3f} | {text}'
                 )
                 results_details.append({
-                    'Question': point.payload.get('Question', 'N/A'),
-                    'Answer': point.payload.get('Answer', 'N/A'),
+                    # Đã sửa thành chữ viết thường: 'question', 'answer'
+                    'Question': point.payload.get('question', 'N/A'),
+                    'Answer': point.payload.get('answer', 'N/A'),
                     'qtype': point.payload.get('qtype', 'N/A'),
                     'score': score
-                }
-                )
+                })
             context = '\n\n'.join(context_parts)
             
             return {
                 'context': context, #context for LLM, save token
-                'source': 'Comprehensive-Medical-QA', #citations
+                'source': 'medical_qa_kb', #citations
                 'results': results_details, #for displaydisplay UI
                 'top_score': results[0].score
             }

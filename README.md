@@ -22,14 +22,13 @@ The system uses LangGraph with conditional routing:
 
 ## Project Structure
 
-```
+```text
 .
 ├── Create_QdrantDB.py       # Vector database creation
 ├── System.py                # Agent orchestration
 ├── Tools.py                 # RAG retrieval & web search
 ├── Data/                    # CSV data files
-│   ├── Comprehensive-Medical-Q&A.csv
-│   └── Hospital_information.csv
+│   ├── train.csv
 ├── .env                     # API keys
 └── requirements.txt
 ```
@@ -77,11 +76,16 @@ SERPAPI_KEY=your_serpapi_key
 
 ### 4. Prepare data
 
-Place CSV files in `Data/` folder:
+Place your dataset inside the `Data/` folder. The system uses a single CSV file for the medical knowledge base.
 
-- **Medical Q&A** (filename with "Q&A"): columns `qtype`, `Question`, `Answer`
-- **Hospital info**: columns `Hospital Name`, `Specialty`, `Address`, `Province/City`
-
+- **File name:** `train.csv`
+- **Required columns:** `qtype`, `Question`, `Answer`
+- **Example format:**
+```csv
+qtype,Question,Answer
+susceptibility,Who is at risk for Lymphocytic Choriomeningitis (LCM) ?,"LCMV infections can occur after exposure to fresh urine, droppings..."
+symptoms,What are the symptoms of Lymphocytic Choriomeningitis (LCM) ?,"LCMV is most commonly recognized as causing neurological disease..."
+```
 ## Usage
 
 ### Step 1: Create Vector Database
@@ -92,7 +96,7 @@ python3 Create_vectorDB.py \
     --collection medical_qa_kb \
     --batch_size 128 \
     --upload_batch_size 128 \
-    --max_workers 2 \
+    --max_workers 2 
 ```
 
 **Options:**
@@ -209,3 +213,10 @@ SERPAPI_KEY             # Optional, for web search
 - [ ] Fine-tuned medical embeddings
 
 ---
+## 👥 Contributors
+
+This project is collaboratively developed by:
+
+- **Dao Tuan Dat Vo** [@TuanDat110](https://github.com/TuanDat110)
+
+- **Lam Vy Dat Nguyen** [@VyDat-1702](https://github.com/VyDat-1702)
